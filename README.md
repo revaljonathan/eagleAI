@@ -81,9 +81,3 @@ $env:APP_PASSWORD="your-password"
 # Command Prompt
 set APP_PASSWORD=your-password
 ```
-
-Refresh the top-site allowlist:
-
-```bash
-python scripts/fetch_top_sites.py --limit 10000
-```
