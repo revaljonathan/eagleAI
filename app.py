@@ -40,7 +40,7 @@ PRESETS = {
         "URL": "https://www.southbankmosaics.com",
     },
     "Legitimate Deep Path": {
-        "URL": "https://kopinusantara-bandung.id/produk/kopi-arabika",
+        "URL": "https://en.wikipedia.org/wiki/Phishing",
     },
     "Phishing URL": {
         "URL": "http://secure-paypal-login-verify.tk/account/signin.php?user=8492&token=a1b2",
