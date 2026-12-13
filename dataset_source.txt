@@ -1,0 +1,3 @@
+https://huggingface.co/datasets/ealvaradob/phishing-dataset
+
+https://www.kaggle.com/datasets/kaggleprollc/phishing-url-websites-dataset-phiusiil

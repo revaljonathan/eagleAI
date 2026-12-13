@@ -1,0 +1,16 @@
+{
+  "raw_phiusiil_rows": 235795,
+  "raw_ealvaradob_rows": 835697,
+  "raw_total_rows": 1071492,
+  "invalid_domain_rows_removed": 31,
+  "exact_url_no_scheme_duplicates_removed": 31246,
+  "rows_after_dedup": 1040215,
+  "max_urls_per_root_domain": 5,
+  "rows_final": 460093,
+  "phiusiil_rows_final": 185093,
+  "ealvaradob_rows_final": 275000,
+  "phishing_rows_final": 218932,
+  "legit_rows_final": 241161,
+  "phishing_rate_final": 0.4758,
+  "root_domain_groups": 364633
+}

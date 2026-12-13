@@ -1,0 +1,6 @@
+Protocol,Test_Rows,Test_Phishing,PR_AUC,ROC_AUC,Phishing_F1_at_0.5
+"1. PhiUSIIL naive (corpus-leakage cols + dupes, random split)",47159,20189,1.0,1.0,0.9997
+"2. PhiUSIIL cleaned (deduped, domain-grouped, URL + page flags)",46624,19660,1.0,1.0,0.9987
+3. Cross-dataset: train PhiUSIIL -> test ealvaradob (url_no_scheme),275000,166159,0.6739,0.4884,0.7404
+4. Cross-dataset: train ealvaradob -> test PhiUSIIL (url_no_scheme),185093,52773,0.6886,0.786,0.5823
+"5. Combined PhiUSIIL + ealvaradob (root-domain-grouped, url_no_scheme)",92025,43789,0.9507,0.9461,0.8693

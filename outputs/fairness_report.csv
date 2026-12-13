@@ -1,0 +1,10 @@
+Subgroup,Legitimate_Count,False_Positives,False_Positive_Rate,FPR_95CI_Low,FPR_95CI_High
+All Legitimate URLs,48236,4683,0.0971,0.0945,0.0998
+With URL Path / Query,17074,1332,0.078,0.0741,0.0821
+Bare Homepage (no path),31162,3351,0.1075,0.1041,0.111
+No www. Prefix,17573,3227,0.1836,0.178,0.1894
+Non-.com/.org/.net TLD,11964,1333,0.1114,0.1059,0.1172
+Multiple Subdomains (>=2),4237,387,0.0913,0.083,0.1004
+Long / Query URL (>=60 chars or ?),5941,237,0.0399,0.0352,0.0452
+Source: PhiUSIIL Legit,26476,1223,0.0462,0.0437,0.0488
+Source: ealvaradob Legit,21760,3460,0.159,0.1542,0.1639

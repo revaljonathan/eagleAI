@@ -1,0 +1,3 @@
+# Run the app + retrain the classical phishing detection models.
+-r requirements.txt
+seaborn

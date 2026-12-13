@@ -1,0 +1,7 @@
+"Probe (hand-written, illustrative)",Expected,Risk_Score,Tier
+ID bank phishing (HTTP + path),Phishing,0.9999,High Risk
+Same ID bank phishing (HTTPS + www.),Phishing,0.9996,High Risk
+"ID SME site (HTTP, bare domain)",Legitimate,0.2972,Caution
+"ID SME site (HTTPS, no www., with path)",Legitimate,0.833,High Risk
+"ID university site (HTTPS, deep path)",Legitimate,0.2356,Caution
+Brand lookalike phishing (HTTPS + OAuth path),Phishing,0.9962,High Risk

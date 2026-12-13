@@ -1,0 +1,5 @@
+Edit,Phishing_Flagged_High_Risk,Evasion_Rate_(no_longer_High_Risk),Fell_to_Low_Risk,Median_Score_Before,Median_Score_After
+Upgrade HTTP / schemeless -> HTTPS,37372,0.0,0.0,0.9873,0.9873
+Prepend www. to URL,37372,0.186,0.0422,0.9873,0.9314
+Append benign path (/about.html) to bare domain,37372,0.2659,0.2093,0.9873,0.9423
+Strip path & query (keep bare domain only),37372,0.0758,0.0196,0.9873,0.9415
