@@ -1,8 +1,6 @@
-# Runtime only: Streamlit app + classical model inference.
-# For training, see requirements-train.txt.
 pandas
 numpy
-scikit-learn
+scikit-learn==1.9.1
 lightgbm
 joblib
 matplotlib
