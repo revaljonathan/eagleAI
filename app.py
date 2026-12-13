@@ -37,10 +37,10 @@ st.set_page_config(page_title="Phishing URL Detection & Early Warning", layout="
 
 PRESETS = {
     "Legitimate Bare Site": {
-        "URL": "https://www.southbankmosaics.com",
+        "URL": "https://gnu.org",
     },
     "Legitimate Deep Path": {
-        "URL": "https://en.wikipedia.org/wiki/Phishing",
+        "URL": "https://wiki.archlinux.org/title/Lenovo_ThinkPad_X1_Carbon_(Gen_6)#Power_management/Throttling",
     },
     "Phishing URL": {
         "URL": "http://secure-paypal-login-verify.tk/account/signin.php?user=8492&token=a1b2",
@@ -100,7 +100,7 @@ def compute_url_sensitivity(url_str: str, base_score: float, pipe) -> pd.DataFra
         alt_score = float(pipe.predict_proba(build_features(pd.DataFrame([{"URL": alt_url}])))[:, 1][0])
         rows.append(
             {
-                "Perturbation": label,
+                "Change": label,
                 "Current State": cur_state,
                 "Risk Impact (pts)": round((base_score - alt_score) * 100.0, 2),
             }
@@ -312,7 +312,7 @@ def render_detection_tab(metadata, served, thresholds: dict) -> None:
         + (" The allowlist guard overrode the final tier; these patterns show the raw model evidence." if is_whitelisted else "")
     )
 
-    st.markdown("#### URL Perturbation Sensitivity (What-If Flip)")
+    st.markdown("#### URL Change Sensitivity (What-If Flip)")
     st.dataframe(
         compute_url_sensitivity(st.session_state["URL"], raw_score, served),
         width="stretch",
@@ -402,7 +402,7 @@ def render_performance_tab(metadata, summary) -> None:
 
     robustness = read_csv_if_exists(OUTPUTS_DIR / "robustness_report.csv")
     if robustness is not None:
-        st.markdown("#### Robustness: URL Perturbation & Evasion Test")
+        st.markdown("#### Robustness: URL Change & Evasion Test")
         st.dataframe(robustness, width="stretch", hide_index=True)
         st.caption(
             "Test-set phishing URLs flagged High Risk, re-scored after upgrading to HTTPS, adding `www.`, "
