@@ -5,6 +5,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from src.core import normalize_url, strip_scheme
+from src.url_checks import URL_SHORTENERS
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_WHITELIST_PATH = BASE_DIR / "data" / "top_sites.csv"
@@ -25,13 +26,18 @@ def host_from_url(url: str) -> str:
 
 
 def is_whitelisted_host(host: str, domains: frozenset[str] | set[str]) -> bool:
-    """True when the host is exactly listed or is the www. variant of a listed domain."""
+    """True when the host is exactly listed or is the www. variant of a listed domain.
+
+    Link shorteners are never trusted, even though popular ones appear in top-site
+    lists: anyone can point bit.ly/... at a phishing page.
+    """
     host = host.lower().rstrip(".")
     if not host:
         return False
-    if host in domains:
-        return True
-    return host.startswith("www.") and host[4:] in domains
+    bare = host[4:] if host.startswith("www.") else host
+    if bare in URL_SHORTENERS:
+        return False
+    return host in domains or bare in domains
 
 
 @lru_cache(maxsize=1)

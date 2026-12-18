@@ -19,6 +19,7 @@ ENV/
 .env.*
 !.env.example
 .ipynb_checkpoints/
+.pytest_cache/
 *.log
 .vscode/
 .idea/

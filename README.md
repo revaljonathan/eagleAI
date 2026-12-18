@@ -2,6 +2,15 @@
 
 A Streamlit app for URL-only phishing triage, model explanations, and a top-site allowlist guard.
 
+## Features
+
+- **URL screening (Tab 1):** risk score and tier from a scheme-normalized Logistic Regression model, red/green URL patterns that explain the score, and a what-if table (scheme, `www.`, path).
+- **Rule-based warnings:** fixed checks shown next to the score for tricks a lexical model handles poorly: link shorteners (hidden destination), `user@host` URLs, punycode / non-ASCII lookalike hosts, and non-standard ports. They never change the score.
+- **Allowlist guard:** exact top-site hosts (and their `www.` variant) are capped at a low score. Link shorteners are never trusted, even when they appear in the top-site list.
+- **Model performance & AI ethics (Tab 2):** grouped evaluation, protocol ablation, fairness audit, and robustness reports.
+- **Batch screening (Tab 3):** paste up to 500 URLs or upload a CSV with a `url` column, then download the results as CSV.
+- **Privacy:** the app never opens the URLs you enter and calls no external API.
+
 ## Requirements
 
 - Python 3.10 or newer
@@ -59,7 +68,7 @@ if you want to optionally retrain or regenerate the reports, provide (look at da
 - `PhiUSIIL_Phishing_URL_Dataset.csv` in the project root, from the original PhiUSIIL dataset distribution.
 - `ealvaradob/urls.json` inside an `ealvaradob/` folder
 
-note that training is completely opptional and you dont need the raw dataset just to run the app. The included `models/` and `outputs/` artifacts are enough.
+Note that training is completely optional and you don't need the raw dataset just to run the app. The included `models/` and `outputs/` artifacts are enough.
 
 To retrain:
 
@@ -68,6 +77,17 @@ python -m pip install -r requirements-train.txt
 python -m src.eda
 python -m src.train_classical
 ```
+
+## Tests
+
+The tests cover URL feature extraction, risk tiers, the allowlist guard, rule-based warnings, batch scoring, and the login rate limiter. They use the included model, so no dataset is needed.
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -m pytest
+```
+
+`tests/test_scoring.py` also checks that the served model still gives the same scores for a set of reference URLs. If it fails after you change `src/core.py`, the feature extraction no longer matches the trained model: retrain before shipping.
 
 ## Optional
 
