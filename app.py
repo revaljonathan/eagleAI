@@ -1,11 +1,9 @@
-import hmac
 import json
 import math
 import os
 import re
 import sys
 import threading
-import time
 from pathlib import Path
 
 import joblib
@@ -23,6 +21,15 @@ from src.core import (  # noqa: E402
     explain_linear_url,
     get_risk_tier,
 )
+from src.auth import AuthRateLimiter, verify_password  # noqa: E402
+from src.scoring import (  # noqa: E402
+    MAX_BATCH_URLS,
+    parse_url_list,
+    results_to_csv,
+    score_urls,
+    urls_from_csv,
+)
+from src.url_checks import url_warnings  # noqa: E402
 from src.whitelist import apply_whitelist_guard  # noqa: E402
 
 MODELS_DIR = BASE_DIR / "models"
@@ -116,42 +123,6 @@ def apply_preset(preset_name: str) -> None:
 SENSITIVE_SESSION_KEYS = ("authenticated", "has_run_once", *INPUT_KEYS)
 
 
-class AuthRateLimiter:
-    """In-memory cooldown limiter for failed password attempts (one per client)."""
-
-    def __init__(self, max_attempts: int = 5, lockout_seconds: float = 60.0):
-        self.max_attempts = max_attempts
-        self.lockout_seconds = lockout_seconds
-        self._failures = 0
-        self._locked_until = 0.0
-        self._lock = threading.Lock()
-
-    def _clear_expired_lockout(self, now: float) -> None:
-        if self._locked_until > 0.0 and now >= self._locked_until:
-            self._failures = 0
-            self._locked_until = 0.0
-
-    def remaining_lockout_seconds(self, now: float | None = None) -> float:
-        current = time.monotonic() if now is None else now
-        with self._lock:
-            self._clear_expired_lockout(current)
-            return max(0.0, self._locked_until - current)
-
-    def record_failure(self, now: float | None = None) -> float:
-        current = time.monotonic() if now is None else now
-        with self._lock:
-            self._clear_expired_lockout(current)
-            self._failures += 1
-            if self._failures >= self.max_attempts:
-                self._locked_until = current + self.lockout_seconds
-            return max(0.0, self._locked_until - current)
-
-    def record_success(self) -> None:
-        with self._lock:
-            self._failures = 0
-            self._locked_until = 0.0
-
-
 @st.cache_resource
 def _limiter_registry() -> tuple[dict, threading.Lock]:
     return {}, threading.Lock()
@@ -165,12 +136,6 @@ def get_auth_rate_limiter() -> AuthRateLimiter:
     registry, lock = _limiter_registry()
     with lock:
         return registry.setdefault(client_key, AuthRateLimiter())
-
-
-def verify_password(entered: str, expected: str) -> bool:
-    if not entered or not expected:
-        return False
-    return hmac.compare_digest(entered.encode("utf-8"), expected.encode("utf-8"))
 
 
 def get_configured_password() -> str | None:
@@ -257,7 +222,13 @@ def render_detection_tab(metadata, served, thresholds: dict) -> None:
         return
     st.session_state["has_run_once"] = True
 
-    input_df = build_features(pd.DataFrame([{"URL": st.session_state["URL"]}]))
+    # Without a host the model would still return a (meaningless) score, e.g. an empty
+    # input scores as High Risk. Stop here instead of showing a misleading verdict.
+    if not p["Domain"]:
+        st.info("Enter a URL with a host name (for example `example.com/login`) to analyze it.")
+        return
+
+    input_df = preview_df
     raw_score = float(served.predict_proba(input_df)[:, 1][0])
     score, is_whitelisted = apply_whitelist_guard(raw_score, st.session_state["URL"])
     tier = get_risk_tier(score, thresholds)
@@ -292,6 +263,13 @@ def render_detection_tab(metadata, served, thresholds: dict) -> None:
             "**Low Risk:** No strong phishing signals detected, but this is not a guarantee. "
             "Always verify the domain spelling and organization before entering sensitive data."
         )
+
+    warnings = url_warnings(st.session_state["URL"])
+    if warnings:
+        st.markdown("#### Rule-Based Warnings")
+        for message in warnings:
+            st.warning(message)
+        st.caption("These checks are fixed rules shown next to the model. They do not change the risk score.")
 
     red_flags, green_flags = explain_linear_url(served, input_df)
     exp_col1, exp_col2 = st.columns(2)
@@ -329,6 +307,60 @@ def render_detection_tab(metadata, served, thresholds: dict) -> None:
         "- **Never Trust HTTPS Padlocks Alone:** Attackers routinely deploy free HTTPS certificates on phishing domains.\n"
         "- **Guard Passwords, OTPs & IDs:** Never enter banking credentials, OTPs, or KTP/ID numbers via unsolicited links from SMS, email, or WhatsApp.\n"
         "- **Verify Independently:** Navigate to the organization's official domain via a saved bookmark or search engine rather than a message link."
+    )
+
+
+def render_batch_tab(served, thresholds: dict) -> None:
+    st.subheader("Batch Screening")
+    st.markdown(
+        f"Paste up to **{MAX_BATCH_URLS}** URLs (one per line) or upload a CSV with a `url` column. "
+        "Each URL gets the same model score, allowlist guard, and rule-based warnings as Tab 1."
+    )
+    pasted = st.text_area(
+        "URLs (one per line, lines starting with # are ignored)",
+        height=180,
+        placeholder="https://example.com\nhttp://secure-login-verify.tk/account",
+    )
+    uploaded = st.file_uploader("Or upload a CSV file", type=["csv"])
+
+    if not st.button("Screen URLs", type="primary"):
+        return
+
+    text = pasted
+    if uploaded is not None:
+        try:
+            csv_urls = urls_from_csv(pd.read_csv(uploaded, dtype=str, keep_default_na=False))
+        except (pd.errors.ParserError, pd.errors.EmptyDataError, UnicodeDecodeError):
+            st.error("Could not read that CSV file. Check that it is a UTF-8 CSV with a header row.")
+            return
+        text = "\n".join([pasted, *csv_urls])
+
+    urls, dropped = parse_url_list(text)
+    if not urls:
+        st.info("Add at least one URL to screen.")
+        return
+    if dropped:
+        st.warning(f"Only the first {MAX_BATCH_URLS} unique URLs were screened ({dropped} skipped).")
+
+    results = score_urls(served, urls, thresholds)
+    tier_counts = results["Risk_Tier"].value_counts()
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("🔴 High Risk", int(tier_counts.get("High Risk", 0)))
+    c2.metric("🟠 Caution", int(tier_counts.get("Caution", 0)))
+    c3.metric("🟢 Low Risk", int(tier_counts.get("Low Risk", 0)))
+    c4.metric("Invalid", int(tier_counts.get("Invalid URL", 0)))
+
+    st.dataframe(results.sort_values("Risk_Score", ascending=False, na_position="last"), width="stretch", hide_index=True)
+    st.download_button(
+        "Download results (CSV)",
+        data=results_to_csv(results),
+        file_name="phishing_screening_results.csv",
+        mime="text/csv",
+        on_click="ignore",  # keep the results on screen instead of rerunning the app
+    )
+    st.caption(
+        "Risk_Score is shown on a 0-100 scale after the allowlist guard; Raw_Model_Score is before it. "
+        "Results stay in this browser session and are not saved by the app."
     )
 
 
@@ -450,11 +482,15 @@ def main():
             logout_user()
             st.rerun()
 
-    tab1, tab2 = st.tabs(["Tab 1: URL Screening & Explainability", "Tab 2: Model Performance & AI Ethics"])
+    tab1, tab2, tab3 = st.tabs(
+        ["Tab 1: URL Screening & Explainability", "Tab 2: Model Performance & AI Ethics", "Tab 3: Batch Screening"]
+    )
     with tab1:
         render_detection_tab(metadata, served, thresholds)
     with tab2:
         render_performance_tab(metadata, summary)
+    with tab3:
+        render_batch_tab(served, thresholds)
 
 
 if __name__ == "__main__":
