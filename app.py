@@ -44,7 +44,7 @@ st.set_page_config(page_title="Phishing URL Detection & Early Warning", layout="
 
 PRESETS = {
     "Legitimate Bare Site": {
-        "URL": "https://gnu.org",
+        "URL": "https://github.com",
     },
     "Legitimate Deep Path": {
         "URL": "https://wiki.archlinux.org/title/Lenovo_ThinkPad_X1_Carbon_(Gen_6)#Power_management/Throttling",
